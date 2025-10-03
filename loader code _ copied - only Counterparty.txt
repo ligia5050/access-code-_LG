@@ -1,0 +1,1320 @@
+
+
+Public Function CounterpartyLoadFeed(Instrument As String)
+
+    Dim sql As String
+    Dim msg As String
+    Dim db As dao.Database
+    Dim feedPath As String
+    Dim FeedTable As String
+    Dim excelFileName As String
+          
+    'txtMessages.SetFocus
+    Set db = CurrentDb
+
+    LoadingMessageLine ("Counterparty Load Feed")
+    LoadingMessageLine ("======================")
+    
+    feedPath = TempVars.Item("feedFoldersPath") & "\CounterpartyFeeds"
+    LoadingMessageLine ("Counterparty Feed files load from \CounterpartyFeeds subdirectory ")
+    LoadingMessageLine ("")
+    
+    FeedTable = "CounterpartyFeed"
+    LoadingMessage ("Empty " & FeedTable & " Table")
+    DbExecute "DELETE * FROM " & FeedTable
+
+    'excelFileName = "Counterparty.xlsx"
+    excelFileName = "Counterparty_" & Instrument & ".xlsx"
+
+    LoadingMessageLine ("Loading " & FeedTable & " Table from " & excelFileName)
+    If Instrument = "STOCK" Or Instrument = "ALDA" Then
+        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12, FeedTable, feedPath & "\" & excelFileName, True, "A:P"
+    Else
+        DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12, FeedTable, feedPath & "\" & excelFileName, True, "A:R"
+    End If
+ 
+    LoadingMessage ("Delete Empty CounterpartyFeed records")
+    DbExecute "DELETE * FROM CounterpartyFeed where Nz(IssuerName)='' "
+        
+    LoadingMessage ("Set CounterpartyFeed Fields to 0 if empty")
+    DbExecute "UPDATE CounterpartyFeed SET RSquared=Nz(RSquared,0) "
+    
+    LoadingMessage ("Clear the Status feed")
+    DbExecute "UPDATE CounterpartyFeed SET Status = '' "
+    LoadingMessageLine ("")
+                    
+'    LoadingMessageLine ("Counterparty Load Feed ENDS")
+'    LoadingMessageLine ("")
+    
+End Function
+
+
+Public Function CounterpartyMSALoadFeed(Instrument As String)
+
+    Dim sql As String
+    Dim msg As String
+    Dim db As dao.Database
+    Dim feedPath As String
+    Dim FeedTable As String
+    Dim excelFileName As String
+          
+    'txtMessages.SetFocus
+    Set db = CurrentDb
+    
+    LoadingMessageLine ("CounterpartyMSA Load Feeds")
+    LoadingMessageLine ("==========================")
+    
+    feedPath = TempVars.Item("feedFoldersPath") & "\CounterpartyFeeds"
+    LoadingMessageLine ("Counterparty Feed files load from \CounterpartyFeeds subdirectory ")
+    LoadingMessageLine ("")
+    
+    FeedTable = "CounterpartyMSAFeed"
+    LoadingMessage ("Empty " & FeedTable & " Table")
+    DbExecute "DELETE * FROM " & FeedTable
+
+    'excelFileName = "CounterpartyMSA.xlsx"
+    excelFileName = "CounterpartyMSA_" & Instrument & ".xlsx"
+    LoadingMessageLine ("Loading " & FeedTable & " Table from " & excelFileName)
+
+    'DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12, FeedTable, feedPath & "\" & excelFileName, True, "A:N"
+    DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12, FeedTable, feedPath & "\" & excelFileName, True, "A:L"
+ 
+    LoadingMessage ("Delete Empty CounterpartyMSAFeed records")
+    DbExecute "DELETE * FROM CounterpartyMSAFeed where Nz(CounterpartyID)='' "
+    
+    LoadingMessage ("Clear the Status feed")
+    DbExecute "UPDATE CounterpartyMSAFeed SET Status = '' "
+    LoadingMessageLine ("")
+    
+    'Load CanadaCityMSA Feed
+    '------------------------
+    FeedTable = "CanadaCityMSAFeed"
+    LoadingMessage ("Empty " & FeedTable & " Table")
+    DbExecute "DELETE * FROM " & FeedTable
+    
+    'If Instrument = "Manubank" Then Stop
+    
+    'excelFileName = "CanadaCityMSA_" & Instrument & ".xlsx"
+    excelFileName = "CanadaCityMSA.xlsx"
+    LoadingMessageLine ("Loading " & FeedTable & " Table from " & excelFileName)
+    DoCmd.TransferSpreadsheet acImport, acSpreadsheetTypeExcel12, FeedTable, feedPath & "\" & excelFileName, True, "A:F"
+    
+    LoadingMessage ("Delete Empty CanadaCityMSAFeed Records")
+    DbExecute "DELETE FROM CanadaCityMSAFeed where Nz(Province)='' "
+    
+    LoadingMessage ("Set Null City in CanadaCityMSAFeed to '' ")
+    DbExecute "UPDATE CanadaCityMSAFeed set City = Nz(City) "
+    
+    LoadingMessage ("Clear the Status field")
+    DbExecute "UPDATE CanadaCityMSAFeed SET Status = '' "
+    LoadingMessageLine ("")
+    
+End Function
+
+Public Function CounterpartyEmptyTemplates()
+    
+    LoadingMessage ("Empty CounterpartyTemplate Table")
+    DbExecute "DELETE * FROM CounterpartyTemplate "
+    
+    LoadingMessage ("Empty CounterpartyMSATemplate Table")
+    DbExecute "DELETE * FROM CounterpartyMSATemplate "
+
+End Function
+
+
+Public Function InstrumentCounterpartyCharacteristics(Instrument As String, ByRef isPDRating As Boolean, ByRef isPrivateCounterpartyCreation As Boolean)
+
+     If (Instrument = "BOND") Or (Instrument = "REINSURANCE") Or (Instrument = "DERIVATIVE") Then
+    
+        isPDRating = True
+        isPrivateCounterpartyCreation = True
+        
+    ElseIf (Instrument = "ALDA") Then
+    
+        isPDRating = False
+        isPrivateCounterpartyCreation = True
+       
+    ElseIf (Instrument = "STOCK") And objValidate.IsTesting Then
+    
+        isPDRating = False
+        isPrivateCounterpartyCreation = True
+           
+    ElseIf (Instrument = "STOCK") Or (Instrument = "MANUBANK") Then
+    
+        isPDRating = False
+        isPrivateCounterpartyCreation = False
+    ElseIf (Instrument = "CDS") And objValidate.IsTesting Then
+        
+        isPDRating = True
+        isPrivateCounterpartyCreation = True
+        
+    ElseIf (Instrument = "CDS") Or (Instrument = "CRE") Then
+    
+        isPDRating = True
+        isPrivateCounterpartyCreation = False
+             
+    End If
+
+End Function
+
+Public Function CounterpartyLoadTemplate(Instrument As String)
+'Public Function CounterpartyLoadTemplate()
+    
+    LoadingMessageLine ("Counterparty Load Template")
+    LoadingMessageLine ("==========================")
+     
+    Dim isPDRating As Boolean
+    Dim isPrivateCounterpartyCreation As Boolean
+    
+    InstrumentCounterpartyCharacteristics Instrument, isPDRating, isPrivateCounterpartyCreation
+    
+    LoadingMessage ("Set Initial value of CounterpartyType to 'NEW'")
+    DbExecute "UPDATE CounterpartyTemplate set CounterpartyType='NEW' "
+    
+    On Error Resume Next
+    LoadingMessage "Delete Temporary CounterpartyFeedIssuerName table if it exists"
+    DbExecute "Drop Table CounterpartyFeedIssuerName "
+    On Error GoTo 0
+
+    '=========================================================
+    ' CounterpartyTemplate loading from CounterpartyFeed
+    '=========================================================
+     LoadingMessage ("Store all IssuerNames from the CounterpartyTemplate that are in the CounterpartyFeed")
+     DbExecute "SELECT distinct T.PDRating, T.issuername, T.AsOfDate, T.Instrument, T.IssuerCUSIP, T.IssuerISIN, T.IssuerSEDOL, T.IssuerTickerExchange, T.ParentNameTickerExchange, T.IssuerCountry " & _
+               "into CounterpartyFeedIssuerName " & _
+               "from counterpartytemplate T " & _
+               "inner join counterpartyfeed F " & _
+               "ON F.IssuerName = T.IssuerName " ' Made Comment for Seperating Counterparties MQ& '_
+               '"AND F.Instrument = T.Instrument "
+               
+     LoadingMessage ("Delete records from the CounterpartyTemplate for IssuerNames in the CounterpartyFeed")
+     DbExecute "delete distinctrow T.* " & _
+               "FROM counterpartyTemplate T " & _
+               "inner join CounterpartyFeedIssuerName F " & _
+               "on F.IssuerName = T.IssuerName " ' Made Comment for Seperating Counterparties MQ& _
+               '"AND F.Instrument = T.Instrument "      'MQ Applied to Fix problem for getting other instument counterparties need to test
+
+     '===================================================================
+     ' Validate TotalBookAssets/TotalSales against FinancialBucket lookup
+     '===================================================================
+     LoadingMessage ("Insert into CounterpartyTemplate records from the CounterpartyFeed whose IssuerName was in the CounterpartyTemplate")
+     DbExecute "insert into counterpartytemplate (" & _
+               "AsOfDate, Instrument, IssuerCUSIP, IssuerISIN, IssuerSEDOL, IssuerTickerExchange, ParentNameTickerExchange " & _
+               ", CounterpartyType, PDRating, ParentName, IssuerName, IssuerCountry " & _
+               ", PID, PIDName, PIDCountry, FactorTypeName, FactorName " & _
+               ", FactorCoefficient, [TotalBookAssets/totalSales], RSquared, IsSupranational " & _
+               ", CounterpartyFeedStatus) " & _
+               "select N.AsOfDate, N.Instrument, N.IssuerCUSIP, N.IssuerISIN, N.IssuerSEDOL, N.IssuerTickerExchange, N.ParentNameTickerExchange " & _
+               ", IIF(Nz(F.PID)='', 'PRIVATE', 'PUBLIC'), IIF(Nz(N.PDRating)='', F.PDRating, N.PDRating), F.ParentName, F.IssuerName, IIF(F.IssuerCountry<>'', F.IssuerCountry, N.IssuerCountry) " & _
+               ", F.PID, F.PIDName, F.PIDCountry, F.FactorTypeName, F.FactorName " & _
+               ", F.FactorCoefficient " & _
+               ", IIF(B.Bucket is null, IIF(IsNumeric(F.[TotalBookAssets/TotalSales]), F.[TotalBookAssets/TotalSales], 0), B.Amount) " & _
+               ", F.RSquared, F.IsSupranational " & _
+               ", IIF((NOT IsNumeric(F.[TotalBookAssets/TotalSales])) AND (Nz(F.[TotalBookAssets/TotalSales])<>'') AND (B.Bucket is null) " & _
+               "       , ' Invalid [TotalBookAssets/TotalSales] FinancialBucket;' ,'') " & _
+               "from (counterpartyfeed F " & _
+               "inner join CounterpartyFeedIssuerName N " & _
+               "on N.IssuerName = F.IssuerName )" & _
+               "LEFT JOIN FinancialBucket B " & _
+               "ON B.Bucket = F.[TotalBookAssets/TotalSales] "
+     
+     
+'Removed after Counterparty are separated MQ
+'     DbExecute "insert into counterpartytemplate (" & _
+'               "AsOfDate, IssuerCUSIP, IssuerISIN, IssuerSEDOL, IssuerTickerExchange, ParentNameTickerExchange " & _
+'               ", CounterpartyType, PDRating, ParentName, IssuerName, IssuerCountry " & _
+'               ", PID, PIDName, PIDCountry, FactorTypeName, FactorName " & _
+'               ", FactorCoefficient, [TotalBookAssets/totalSales], RSquared, IsSupranational " & _
+'               ", CounterpartyFeedStatus) " & _
+'               "select N.AsOfDate, N.IssuerCUSIP, N.IssuerISIN, N.IssuerSEDOL, N.IssuerTickerExchange, N.ParentNameTickerExchange " & _
+'               ", IIF(Nz(F.PID)='', 'PRIVATE', 'PUBLIC'), IIF(Nz(N.PDRating)='', F.PDRating, N.PDRating), F.ParentName, F.IssuerName, IIF(F.IssuerCountry<>'', F.IssuerCountry, N.IssuerCountry) " & _
+'               ", F.PID, F.PIDName, F.PIDCountry, F.FactorTypeName, F.FactorName " & _
+'               ", F.FactorCoefficient " & _
+'               ", IIF(B.Bucket is null, IIF(IsNumeric(F.[TotalBookAssets/TotalSales]), F.[TotalBookAssets/TotalSales], 0), B.Amount) " & _
+'               ", F.RSquared, F.IsSupranational " & _
+'               ", IIF((NOT IsNumeric(F.[TotalBookAssets/TotalSales])) AND (Nz(F.[TotalBookAssets/TotalSales])<>'') AND (B.Bucket is null) " & _
+'               "       , ' Invalid [TotalBookAssets/TotalSales] FinancialBucket;' ,'') " & _
+'               "from (counterpartyfeed F " & _
+               "inner join CounterpartyFeedIssuerName N " & _
+               "on N.IssuerName = F.IssuerName " & _
+               "AND N.Instrument = F.Instrument) " & _
+               "LEFT JOIN FinancialBucket B " & _
+               "ON B.Bucket = F.[TotalBookAssets/TotalSales] "
+               
+               
+    LoadingMessage ("Delete the temporary list of IssuerNames from the CounterpartyTemplate that were in the CounterpartyFeed")
+    DbExecute "drop table CounterpartyFeedIssuerName"
+
+    LoadingMessage ("Set the AsofDate of the CounterpartyFeed")
+    DbExecute "update counterpartyTemplate T, (select top 1 AsOfDate from CounterpartyFeed where Nz(AsOfDate)<>'')  F " & _
+              "Set T.CounterpartyFeedAsOfDate = F.asOfDate "
+              
+    'Changes Made after Counterparty are separated MQ
+    'LoadingMessage ("Set the AsofDate and Instrument of the CounterpartyFeed")
+    'DbExecute "update counterpartyTemplate T, (select top 1 AsOfDate, LoadInstrument from CounterpartyFeed where Nz(AsOfDate)<>'' and Nz(LoadInstrument)<> '')  F " & _
+              "Set T.CounterpartyFeedAsOfDate = F.asOfDate " & _
+              ", T.CounterpartyFeedLoadInstrument = F.LoadInstrument "
+    '==========================
+    ' PID DETERMINATION
+    '==========================
+    '=================================================================================
+    ' Tickers from Maximis/Bloomberg have leading zeros but the ones from moodys don't
+    ' Strip off up to 3 leading zeros from the tickers to aid matching
+    ' Executing the same query three times to remove 1 or 2 or 3 zeros
+    '=================================================================================
+    DbExecuteNoMsg "Update counterpartytemplate " & _
+               "set issuertickerexchange =  IIF(LEFT(issuerTickerExchange,1)='0', mid(IssuerTickerExchange,2), IssuerTickerExchange) " & _
+               ", parentnametickerexchange = IIF(LEFT(parentnametickerexchange,1)='0', mid(parentnametickerexchange,2), parentnametickerexchange) "
+    DbExecuteNoMsg "Update counterpartytemplate " & _
+               "set issuertickerexchange =  IIF(LEFT(issuerTickerExchange,1)='0', mid(IssuerTickerExchange,2), IssuerTickerExchange) " & _
+               ", parentnametickerexchange = IIF(LEFT(parentnametickerexchange,1)='0', mid(parentnametickerexchange,2), parentnametickerexchange) "
+    DbExecuteNoMsg "Update counterpartytemplate " & _
+               "set issuertickerexchange =  IIF(LEFT(issuerTickerExchange,1)='0', mid(IssuerTickerExchange,2), IssuerTickerExchange) " & _
+               ", parentnametickerexchange = IIF(LEFT(parentnametickerexchange,1)='0', mid(parentnametickerexchange,2), parentnametickerexchange) "
+             
+    'Remove PIDS No longer on ActivePID List
+    '===========================================================
+    LoadingMessage ("Remove Invalid PIDS ")
+    DbExecute "update counterpartyTemplate T " & _
+              "left join activePid P " & _
+              "on P.pid = T.pid " & _
+              "set T.pid = '' " & _
+              ", T.InactivePID = T.PID " & _
+              "where P.PID is null and Nz(T.pid)<>'' "
+    LoadingMessageLine ("")
+    
+    'PID MATCH: ISSUERNAME
+    '=================================================
+    LoadingMessage ("PID Matching: IssuerName ")
+    DbExecute "update CounterpartyTemplate T " & _
+               "inner join activePID P " & _
+               "on P.name = T.IssuerName " & _
+               "Set T.MatchPID = P.PID " & _
+               ", T.PIDMatchType = 'IssuerName' "
+    'LoadingMessageLine ("")
+    
+    'PID MATCH: IssuerTickerExchange
+    '===============================
+    LoadingMessage ("PID Matching: IssuerTickerExchange ")
+    DbExecute "update CounterpartyTemplate T " & _
+               "inner join activePID P " & _
+               "on P.tickerExchange = T.IssuerTickerExchange " & _
+               "Set T.MatchPID = P.PID " & _
+               ", T.PIDMatchType = 'TickerExchange' " & _
+               "where Nz(T.MatchPid)='' AND Nz(T.IssuerTickerExchange)<>'' "
+    'LoadingMessageLine ("")
+    'PID NATCH: CUSIP
+    '======================================
+    LoadingMessage ("PID Matching: CUSIP ")
+    DbExecuteNoMsg "update CounterpartyTemplate T " & _
+                   "inner join ActivePIDBondCUSIP P " & _
+                   "on P.CUSIP = T.IssuerCUSIP " & _
+                   "Set T.MatchPID = P.PID " & _
+                   ", T.PIDMatchType='CUSIP' " & _
+                   "where Nz(T.MatchPid)='' AND Nz(T.IssuerCUSIP)<>'' "
+                            
+    'PID MATCH: PARENTNAME
+    '=================================================
+    LoadingMessage ("PID Matching: ParentName ")
+    DbExecute "update CounterpartyTemplate T " & _
+               "inner join activePID p " & _
+               "on p.name = T.ParentName " & _
+               "Set T.MatchPID = P.PID " & _
+               ", T.PIDMatchType='ParentName' " & _
+               "where nz(T.MatchPID)='' AND Nz(T.ParentName)<>'' "
+    'LoadingMessageLine ("")
+    
+    'PID MATCH: ParentTickerExchange
+    '===============================
+    LoadingMessage ("PID Matching: ParentTickerExchange ")
+    DbExecute "update CounterpartyTemplate T " & _
+               "inner join activePID P " & _
+               "on P.tickerExchange = T.ParentNameTickerExchange " & _
+               "Set T.MatchPID = P.PID " & _
+               ", T.PIDMatchType = 'ParentTickerExchange' " & _
+               "where Nz(T.MatchPID)='' AND Nz(T.ParentNameTickerExchange)<>'' "
+    'LoadingMessageLine ("")
+
+    'PID MATCH: PARENTNAME
+    '=================================================
+    LoadingMessage ("PID Matching: ParentName ")
+    DbExecute "update CounterpartyTemplate T " & _
+               "inner join activePID p " & _
+               "on p.name = T.ParentName " & _
+               "Set T.MatchPID = P.PID " & _
+               ", T.PIDMatchType='ParentName' " & _
+               "where nz(T.MatchPID)='' AND Nz(T.ParentName)<>'' "
+    
+    'PID MATCH: None Manual Matching required
+    '================================================================================================
+    LoadingMessage ("PID Matching: Unmatched ")
+    DbExecute "update CounterpartyTemplate " & _
+               "Set PIDMatchType = 'Unmatched' " & _
+               "where Nz(MatchPID)='' "
+    LoadingMessageLine ("")
+    
+    '=====================================================================================
+    ' If counterparty is not private and didn't have a PID or had the same PID as the Matched PID
+    ' then updatate the PID with the MatchPID and empty the MatchPID
+    ' We only leave the MatchPID when we find a PID for a PRIVATE or when the PID for a PUBLIC is different that the PID currently set
+    '=====================================================================================
+    LoadingMessage ("If counterparty is not private and didn't have a PID then update with any MatchingPID")
+    DbExecute "update CounterpartyTemplate " & _
+                   "set PID = MatchPID " & _
+                   ", MatchPID='' " & _
+                   "WHERE CounterpartyType <> 'PRIVATE' AND (Nz(PID)='' OR PID=MatchPID) "
+    'LoadingMessageLine ("")
+
+    '==================================
+    ' SET COUNTERPARTY FIELDS FROM PIDS
+    '==================================
+    LoadingMessage ("Set Counterparty Fields from PID or MatchPID")
+    DbExecute "update (CounterpartyTemplate T " & _
+              "LEFT JOIN activePID P1 " & _
+              "ON P1.PID = T.PID) " & _
+              "LEFT JOIN activePID P2 " & _
+              "ON P2.PID = T.MatchPID " & _
+              "Set T.PIDName = P1.Name " & _
+              ", T.PIDCountry = P1.Country " & _
+              ", T.MatchName = P2.Name " & _
+              ", T.MatchCountry = P2.Country "
+              
+    LoadingMessage ("Set the StatusCounterpartyfeed for Inactive PID indicating the state of PID mapping")
+    DbExecute "Update CounterpartyTemplate " & _
+              "SET CounterpartyFeedStatus = 'Inactive PID Removed, PID Match: ' + PIDMatchType " & _
+              "WHERE Nz(InactivePID)<>'' "
+              
+    LoadingMessage ("Set the Status for NEW indicating the state of PID mapping")
+    DbExecute "Update CounterpartyTemplate " & _
+              "SET CounterpartyFeedStatus='New, PID Match: ' + PIDMatchType " & _
+              "WHERE CounterpartyType='NEW' "
+              
+    '==========================================================
+    ' SET CounterpartyID, Counterpartyname, CounterpartyCountry
+    '==========================================================
+    LoadingMessage ("Set Counterparty Fields from PID or Private fields")
+    DbExecute "Update CounterpartyTemplate " & _
+              "SET CounterpartyID = IssuerName + '-" & Instrument & "' " & _
+              ", Counterpartyname = IssuerName " & _
+              ", CounterpartyCountryCode = IIF(Nz(PID)='', IssuerCountry, PIDCountry) "
+    LoadingMessageLine ("")
+                       
+    If (isPDRating) Then
+        '======================================
+        ' Convert Moodys ratings to S&P ratings
+        '======================================
+        LoadingMessage ("Convert PDRating from Moodys to S&P scale unless rating is already from S&P scale ")
+        DbExecute "UPDate CounterpartyTemplate T " & _
+                  "INNER JOIN RatingEquivalency AS R " & _
+                  "ON R.Moodys = T.PDRating " & _
+                  "SET T.PDRating = R.[S&P] " & _
+                  "WHERE T.PDRating not in (select [S&P] from RatingEquivalency)"
+        LoadingMessageLine ("")
+        
+        '====================
+        ' Validate PDRating
+        '===================
+        LoadingMessage ("Validate PDRating is S&P Scale")
+        DbExecute "UPDATE CounterpartyTemplate T " & _
+                  "LEFT JOIN RatingEquivalency AS R " & _
+                  "ON R.[S&P] = T.PDRating " & _
+                  "SET T.CounterpartyFeedStatus=T.CounterpartyFeedStatus + '[PDRating] not S&P;' " & _
+                  "WHERE CounterpartyType<>'NEW' AND R.[S&P] is null "
+    End If
+    
+    If isPrivateCounterpartyCreation Then
+    
+        LoadingMessage ("Correct IssueCountry to RF format even though it may not need it")
+        DbExecute "UPDATE counterpartyTemplate as T " & _
+              "INNER JOIN ISOCountryNameCorrections as I " & _
+              "ON T.IssuerCountry = I.ISOCountryNameBad " & _
+              "SET T.IssuerCountry = I.ISOCountryName "
+            
+        LoadingMessage ("Change IssueCountry Name to RF 3-letter  ")
+        DbExecute "update counterpartyTemplate T " & _
+                "LEFT JOIN ref_isoCountryCodeType I " & _
+                "ON I.IsoCountryName = T.IssuerCountry " & _
+                "Set T.IssuerCountry = Nz(I.IsoCountryCode) " & _
+                "WHERE LEN(T.IssuerCountry)<>3 "
+        LoadingMessageLine ("")
+        
+        '===================================================================================================================================
+        ' This was wicked hard.  I'm assignng the supranational's country of greatest weight to the IssuerCountry
+        ' Not every 'country' is actually as country, some are regions.  That is why I have to join against the ref_ISOCountryCodeType table
+        ' subqueries that used group by don't work and that was a bitch
+        '===================================================================================================================================
+        LoadingMessage ("Populate IssuerCountry for Supranationals with the country of greatest weight")
+        DbExecute "update CounterpartyTemplate A " & _
+                  "inner Join " & _
+                  "( " & _
+                  "SELECT T2.IssuerName, B.IsoCountryCode, T2.FactorCoefficient, ( " & _
+                  "SELECT top 1 T1.FactorCoefficient " & _
+                  "FROM counterpartytemplate T1 " & _
+                  "left join ref_ISOCountryCodeType B1 " & _
+                  "ON B1.IsoCountryName = T1.Factorname " & _
+                  "where T1.isSupranational " & _
+                  "and T1.factorTypeName = 'country' " & _
+                  "and B1.IsoCountryName is not null " & _
+                  "and T1.IssuerName = T2.IssuerName " & _
+                  "order by T1.FactorCoefficient desc " & _
+                  ") AS MaxFactorCoefficient " & _
+                  "FROM counterpartytemplate AS T2 LEFT JOIN ref_ISOCountryCodeType AS B ON B.IsoCountryName = T2.Factorname " & _
+                  "where T2.isSupranational " & _
+                  "and T2.factorTypeName = 'country' " & _
+                  "and B.IsoCountryName is not null " & _
+                  ") S " & _
+                  "ON A.IssuerName = S.IssuerName " & _
+                  "              Set A.IssuerCountry = S.IsoCountryCode " & _
+                  "              where S.factorCoefficient = S.MaxFactorCoefficient "
+        LoadingMessageLine ("")
+  
+        '======================
+        ' Validate IssuerCountry
+        '=======================
+        LoadingMessage ("Validate for PRIVATE that IssuerCountry is from refISOCountryCodeType")
+        DbExecute "UPDATE CounterpartyTemplate T " & _
+                  "LEFT JOIN ref_isoCountryCodeType C " & _
+                  "ON C.ISOCountryCode = T.IssuerCountry " & _
+                  "SET T.CounterpartyFeedStatus = T.CounterpartyFeedStatus + ' Invalid [IssuerCountry];' " & _
+                  "WHERE T.CounterpartyType='PRIVATE' " & _
+                  "AND C.ISOCountryCode is null "
+                  
+        '=======================================
+        'Validate MoodysIndustry and set IsFInancialIndustry
+        '=======================================
+        LoadingMessage ("Determine Industry FactorName from MoodysIndustry if no PID ")
+        DbExecute " UPDATE CounterpartyTemplate T " & _
+                  "LEFT JOIN MoodysIndustry M " & _
+                  "ON M.MoodysIndustry = T.FactorName " & _
+                  "Set T.[IsFinancialIndustry] = M.IsFinancialIndustry " & _
+                  ", T.CounterpartyFeedStatus = T.CounterpartyFeedStatus + IIF(M.MoodysIndustry is null, ' Invalid ''industry'' [FactorName]; ', '') " & _
+                  "WHERE T.FactorTypeName='industry' AND T.CounterpartyType = 'PRIVATE' AND NOT IsSupranational "
+        LoadingMessageLine ("")
+        
+        '=======================================================
+        ' Validate Either TotalBookAssets/TotalSales or RSquared
+        '=======================================================
+        LoadingMessage ("Validate for PRIVATE that either TotalBookAssets/TotalSales or RSquared is populated")
+        DbExecute "update counterpartyTemplate T " & _
+                "Set T.CounterpartyFeedStatus = T.CounterpartyFeedStatus + ' Populate [TotalBookAssets/TotalSales] or [RSquared];' " & _
+                "WHERE T.CounterpartyType='PRIVATE' " & _
+                "AND Nz(RSquared,0)=0 " & _
+                "AND Nz([TotalBookAssets/TotalSales],0)=0 "
+        LoadingMessageLine ("")
+    End If
+    'Error_Message = The value for Total Sales must be between 1 and 1,000,000,000,000.
+    '                The value for Total Book Assets must be between 1 and 1,000,000,000,000.
+    'Action_Item
+    'In the CounterpartyFinancials table enter a value of the correct range in the totalBookAssets column
+    'In the CounterpartyFinancials table enter a valid value in the totalSales column
+    LoadingMessage ("UPDATE TotalBookAssets/TotalSales Where TotalBookAssets/TotalSales >=1,000,000,000,000/- to 999,000,000,000")
+    DbExecute "UPDATE CounterpartyTemplate CT SET CT.[TotalBookAssets/TotalSales] = 999000000000 WHERE CT.[TotalBookAssets/TotalSales]>=1000000000000"
+    'Update
+    If strSelectedPageofTab = "Bonds" Then
+        LoadingMessage ("UPDATE TotalAssets and TotalSales in CounterpartyTemplate")
+        DbExecute "UPDATE CounterpartyTemplate CT INNER JOIN CounterpartyTemplate_Asset_Sale CAS ON CT.IssuerName = CAS.IssuerName SET CT.TotalAssets = CAS.[TotalAssets], CT.TotalSales = CAS.[TotalSales]"
+    LoadingMessageLine ("")
+    End If
+End Function
+
+Public Function CounterpartyMSALoadTemplate(Instrument As String)
+
+    LoadingMessageLine ("CounterpartyMSA Load Template")
+    LoadingMessageLine ("=============================")
+    
+    Dim isPDRating As Boolean
+    Dim isPrivateCounterpartyCreation As Boolean
+    
+    InstrumentCounterpartyCharacteristics Instrument, isPDRating, isPrivateCounterpartyCreation
+    
+    'Set CounterpartyType
+    LoadingMessage ("Set CounterpartyType to 'Retail' if CreditCategory populated Otherwise CRE")
+    DbExecute "UPDATE CounterpartyMSATemplate " & _
+              "set CounterpartyType=IIF(Nz(CreditCategory)='', 'CRE', 'RETAIL') " & _
+              ", CounterpartyMSAFeedStatus='New, ' "
+    
+    '=========================================================
+    ' CounterpartyMSATemplate loading from CounterpartyMSAFeed
+    '=========================================================
+    LoadingMessage ("Store all IssuerNames from the CounterpartyMSATemplate that are in the CounterpartyMSAFeed")
+    DbExecute "SELECT distinct T.CounterpartyID, T.CounterpartyName, T.Instrument, T.PDRating, T.AsOfDate " & _
+               "into CounterpartyMSAFeedIssuerName " & _
+               "from counterpartyMSAtemplate T " & _
+               "inner join counterpartyMSAfeed F " & _
+               "ON F.CounterpartyID = T.CounterpartyID "
+    'Seperating CounterParty
+    'DbExecute "SELECT distinct T.CounterpartyID, T.CounterpartyName, T.Instrument, T.PDRating, T.AsOfDate " & _
+               "into CounterpartyMSAFeedIssuerName " & _
+               "from counterpartyMSAtemplate T " & _
+               "inner join counterpartyMSAfeed F " & _
+               "ON F.CounterpartyID = T.CounterpartyID " & _
+               "AND F.Instrument = T.Instrument "
+               
+    LoadingMessage ("Delete records from the CounterpartyMSATemplate for CounterpartyID in the CounterpartyMSAFeed")
+    DbExecute "delete distinctrow T.* " & _
+               "FROM counterpartyMSATemplate T " & _
+               "inner join CounterpartyMSAFeedIssuerName F " & _
+               "on F.CounterpartyID = T.CounterpartyID "
+    
+     LoadingMessage ("Insert into CounterpartyMSATemplate all records from the CounterpartyMSAFeed whose CounterpartyID was in the CounterpartyMSATemplate")
+     DbExecute "insert into counterpartyMSAtemplate (" & _
+                "AsOfDate, CounterpartyType, PDRating, CounterpartyID, CounterpartyName, Instrument " & _
+                ", IssuerCountry, PropertyProductType, City, State, ZIP " & _
+                ", CreditCategory, CounterpartyMSAFeedStatus " & _
+                ") " & _
+                "select N.AsOfDate, IIF(Nz(CreditCategory)='', 'CRE', 'RETAIL'), IIF(Nz(N.PDRating)<>'', N.PDRating, F.PDRating), F.CounterpartyID, F.CounterpartyName, N.Instrument " & _
+                ", F.IssuerCountry, F.PropertyProductType, F.City, F.State, F.ZIP " & _
+                ", CreditCategory, '' " & _
+              "from (counterpartyMSAfeed F " & _
+              "INNER JOIN CounterpartyMSAFeedIssuerName N " & _
+              "ON N.CounterpartyID = F.CounterpartyID) "
+     'Seperating CounterParty
+     'DbExecute "insert into counterpartyMSAtemplate (" & _
+                "AsOfDate, CounterpartyType, PDRating, CounterpartyID, CounterpartyName, Instrument " & _
+                ", IssuerCountry, PropertyProductType, City, State, ZIP " & _
+                ", CreditCategory, CounterpartyMSAFeedStatus " & _
+                ") " & _
+                "select N.AsOfDate, IIF(Nz(CreditCategory)='', 'CRE', 'RETAIL'), IIF(Nz(N.PDRating)<>'', N.PDRating, F.PDRating), F.CounterpartyID, F.CounterpartyName, F.Instrument " & _
+                ", F.IssuerCountry, F.PropertyProductType, F.City, F.State, F.ZIP " & _
+                ", CreditCategory, '' " & _
+              "from (counterpartyMSAfeed F " & _
+              "INNER JOIN CounterpartyMSAFeedIssuerName N " & _
+              "ON N.CounterpartyID = F.CounterpartyID " & _
+              "AND N.Instrument = F.Instrument) "
+              
+    LoadingMessage ("Delete the temporary list of IssuerNames from the CounterpartyMSATemplate")
+    DbExecute "drop table CounterpartyMSAFeedIssuerName"
+    
+    LoadingMessage ("Set the AsofDate and Instrument of the CounterpartyMSAFeed")
+    DbExecute "update counterpartyMSATemplate T, (select top 1 AsOfDate from CounterpartyMSAFeed where Nz(AsOfDate)<>'')  F " & _
+              "Set T.CounterpartyMSAFeedAsOfDate = F.asOfDate "
+    
+    'DbExecute "update counterpartyMSATemplate T, (select top 1 AsOfDate, LoadInstrument from CounterpartyMSAFeed where Nz(AsOfDate)<>'' and Nz(LoadInstrument)<> '')  F " & _
+              "Set T.CounterpartyMSAFeedAsOfDate = F.asOfDate " & _
+              ", T.CounterpartyMSAFeedLoadInstrument = F.LoadInstrument "
+              
+    LoadingMessage ("Set the AsofDate and Instrument of the CanadaCityMSAFeed")
+    'Stop 'Ask Peter
+    DbExecute "update counterpartyMSATemplate T, (select top 1 AsOfDate, LoadInstrument from CanadaCityMSAFeed where Nz(AsOfDate)<>'' and Nz(LoadInstrument)<> '')  F " & _
+              "Set T.CanadaCityMSAFeedAsOfDate = F.asOfDate " & _
+              ", T.CanadaCityMSAFeedLoadInstrument = F.LoadInstrument "
+                     
+    '===============================
+    'Set IssuerCountry, PropertyType and MSA fields
+    '===============================
+    LoadingMessage ("Correct IssueCountry to RF format even though it may not need it")
+    DbExecute "UPDATE CounterpartyMSATemplate as T " & _
+              "INNER JOIN ISOCountryNameCorrections as I " & _
+              "ON T.IssuerCountry = I.ISOCountryNameBad " & _
+              "SET T.IssuerCountry = I.ISOCountryName "
+            
+    LoadingMessage ("Change IssueCountry Name to RF 3-letter  ")
+    DbExecute "update CounterpartyMSATemplate T " & _
+                "LEFT JOIN ref_isoCountryCodeType I " & _
+                "ON I.IsoCountryName = T.IssuerCountry " & _
+                "Set T.IssuerCountry = IIF(I.IsoCountryCode is null, '', I.IsoCountryCode) " & _
+                "WHERE LEN(T.IssuerCountry)<>3 "
+    LoadingMessageLine ("")
+    
+    LoadingMessage ("Set PropertyProductType fields from CREPropertyType")
+    DbExecute " update CounterpartyMSATemplate T " & _
+              "INNER JOIN CREPropertyType P " & _
+              "ON P.PropertyType = T.PropertyProductType " & _
+              "AND P.Country = T.IssuerCountry " & _
+              "Set T.MoodysPropertyProductType = P.MoodysPropertyType "
+    LoadingMessageLine ("")
+    
+    LoadingMessage ("Set PropertyProductType fields from RetailProductType ")
+    DbExecute " update CounterpartyMSATemplate T " & _
+              "INNER JOIN RetailProductType P " & _
+              "ON P.ProductType = T.PropertyProductType " & _
+              "AND P.Country = T.IssuerCountry " & _
+              "Set T.MoodysPropertyProductType = P.MoodysProductType "
+    LoadingMessageLine ("")
+    
+    'I should setup a lookup table but until then MSAFactorName for CRE starts with 'Canada CRE'.  MSA for Retail MSAFactorName and for CRERSQInputs and RetailRSQInputs just start with 'Canada'
+    LoadingMessage ("Determine Canadian MSA")
+    DbExecute "UPDATE ((CounterpartyMSATemplate T " & _
+              "INNER JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN CanadaCityMSAFeed M " & _
+              "ON M.City = T.City " & _
+              "AND M.Province = T.State) " & _
+              "SET T.MSAFactorName = IIF(T.CounterpartyType='RETAIL', Nz(M.MSA), Replace(Nz(M.MSA), 'Canada ', 'Canada CRE ')) " & _
+              ", T.MSARSQInputsName = M.MSA " & _
+              ", T.CounterpartyMSAFeedStatus = Nz(T.CounterpartyMSAFeedStatus) + IIF(M.City is null, 'City/Province not in CanadaCityMSA; ','') " & _
+              ", T.CanadaCityMSAFeedStatus = Nz(T.CanadaCityMSAFeedStatus) + IIF(M.City is null or Nz(M.MSA)='', 'Set the MSA to Canadian CRE MSA from refRSQInputsType; ', '')"
+   
+    LoadingMessage "Validate Canadian MSA against Canadian 'CRE MSA' of refRSQInputsType"
+    DbExecute "UPDATE ((CounterpartyMSATemplate T " & _
+              "INNER JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN ( " & _
+              " SELECT RSQInputsName " & _
+              " FROM ref_RSQInputsType " & _
+              " WHERE RSQInputsType='CRE MSA' " & _
+              " AND LEFT(RSQInputsName,6) = 'Canada' " & _
+              " ) R " & _
+              " ON R.RSQInputsName = T.MSARSQInputsName) " & _
+              "SET T.MSAFactorName = '' " & _
+              ", T.CanadaCityMSAFeedStatus = Nz(T.CanadaCityMSAFeedStatus) + 'MSA not Canadian CRE MSA from refRSQInputsType; ' " & _
+              "WHERE R.RSQInputsName is null " & _
+              " AND Nz(T.MSARSQInputsName) <> '' "
+    LoadingMessageLine ("")
+
+    If strGCorr = "2020" Or strGCorr = "2021" Or strGCorr = "2022" Then 'MSA for GCorr2020 and GCorr2021 are same
+        LoadingMessage ("Determine US MSA")
+        DbExecute "UPDATE (CounterpartyMSATemplate T " & _
+              "LEFT JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN ZIPMSA M " & _
+              "ON M.Zip = left(T.Zip,5) " & _
+              "SET T.MSAFactorName = M.MSA_GCorr2020 " & _
+              ",   T.MSARSQInputsName = M.MSA_GCorr2020 " & _
+              ",   T.CounterpartyMSAFeedStatus = Nz(T.CounterpartyMSAFeedStatus) + IIF(M.ZIP is null, 'ZIP not in ZIPMSA lookup; ', IIF(Nz(M.ZIP)='','ZIP does not map to a MSA; ', '')) " & _
+              "where P.Province Is Null "
+        
+        LoadingMessage ("Validate US MSA against MSAs of ref_RSQInputsType")
+        DbExecute "UPDATE ((CounterpartyMSATemplate T " & _
+              "LEFT JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN ( " & _
+              " SELECT RSQInputsName " & _
+              " FROM ref_RSQInputsType_GCorr2020 " & _
+              " WHERE RSQInputsType='CRE MSA' " & _
+              " AND LEFT(RSQInputsName,6) <> 'Canada' " & _
+              " ) R " & _
+              " ON R.RSQInputsName = T.MSARSQInputsName) " & _
+              "SET T.MSAFactorName = '' " & _
+              ", T.MSARSQInputsName = '' " & _
+              ", T.counterpartyMSAFeedStatus = Nz(T.CounterpartyMSAFeedStatus) + 'MSA from ZIPMSA not CRE MSA of refFSQInputsType table; ' " & _
+              "where P.Province Is Null " & _
+              " and Nz(T.MSARSQInputsName)<>'' " & _
+              " AND R.RSQInputsName is null "
+        LoadingMessageLine ("")
+    ElseIf strGCorr = "2017" Or strGCorr = "2018" Or strGCorr = "2019" Then
+        LoadingMessage ("Determine US MSA")
+        DbExecute "UPDATE (CounterpartyMSATemplate T " & _
+              "LEFT JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN ZIPMSA M " & _
+              "ON M.Zip = left(T.Zip,5) " & _
+              "SET T.MSAFactorName = M.MSA " & _
+              ",   T.MSARSQInputsName = M.MSA " & _
+              ",   T.CounterpartyMSAFeedStatus = Nz(T.CounterpartyMSAFeedStatus) + IIF(M.ZIP is null, 'ZIP not in ZIPMSA lookup; ', IIF(Nz(M.ZIP)='','ZIP does not map to a MSA; ', '')) " & _
+              "where P.Province Is Null "
+              
+        LoadingMessage ("Validate US MSA against MSAs of ref_RSQInputsType")
+        DbExecute "UPDATE ((CounterpartyMSATemplate T " & _
+              "LEFT JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN ( " & _
+              " SELECT RSQInputsName " & _
+              " FROM ref_RSQInputsType " & _
+              " WHERE RSQInputsType='CRE MSA' " & _
+              " AND LEFT(RSQInputsName,6) <> 'Canada' " & _
+              " ) R " & _
+              " ON R.RSQInputsName = T.MSARSQInputsName) " & _
+              "SET T.MSAFactorName = '' " & _
+              ", T.MSARSQInputsName = '' " & _
+              ", T.counterpartyMSAFeedStatus = Nz(T.CounterpartyMSAFeedStatus) + 'MSA from ZIPMSA not CRE MSA of refFSQInputsType table; ' " & _
+              "where P.Province Is Null " & _
+              " and Nz(T.MSARSQInputsName)<>'' " & _
+              " AND R.RSQInputsName is null "
+        LoadingMessageLine ("")
+ 
+        Else
+        LoadingMessage ("Determine US MSA")
+        DbExecute "UPDATE (CounterpartyMSATemplate T " & _
+              "LEFT JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN ZIPMSA M " & _
+              "ON M.Zip = left(T.Zip,5) " & _
+              "SET T.MSAFactorName = M.MSA_GCorr2023 " & _
+              ",   T.MSARSQInputsName = M.MSA_GCorr2023 " & _
+              ",   T.CounterpartyMSAFeedStatus = Nz(T.CounterpartyMSAFeedStatus) + IIF(M.ZIP is null, 'ZIP not in ZIPMSA lookup; ', IIF(Nz(M.ZIP)='','ZIP does not map to a MSA; ', '')) " & _
+              "where P.Province Is Null "
+              
+        LoadingMessage ("Validate US MSA against MSAs of ref_RSQInputsType")
+        DbExecute "UPDATE ((CounterpartyMSATemplate T " & _
+              "LEFT JOIN Province P " & _
+              "ON P.Province = T.State) " & _
+              "LEFT JOIN ( " & _
+              " SELECT RSQInputsName " & _
+              " FROM ref_RSQInputsType_GCorr2023 " & _
+              " WHERE RSQInputsType='CRE MSA' " & _
+              " AND LEFT(RSQInputsName,6) <> 'Canada' " & _
+              " ) R " & _
+              " ON R.RSQInputsName = T.MSARSQInputsName) " & _
+              "SET T.MSAFactorName = '' " & _
+              ", T.MSARSQInputsName = '' " & _
+              ", T.counterpartyMSAFeedStatus = Nz(T.CounterpartyMSAFeedStatus) + 'MSA from ZIPMSA not CRE MSA of refFSQInputsType table; ' " & _
+              "where P.Province Is Null " & _
+              " and Nz(T.MSARSQInputsName)<>'' " & _
+              " AND R.RSQInputsName is null "
+        LoadingMessageLine ("")
+
+End If
+              
+    If (isPDRating) Then
+    
+        LoadingMessage ("Set Missing PDRating to Default BBB")
+        DbExecute "UPDATE CounterpartyMSATemplate " & _
+                  "SET PDRating = 'BBB' " & _
+                  ",CounterpartyMSAFeedStatus=CounterpartyMSAFeedStatus + ' No PDRating Default Set;' " & _
+                  "WHERE Nz(PDRating)='' "
+                               
+        LoadingMessage ("Validate PDRating is S&P Scale")
+        DbExecute "UPDATE CounterpartyMSATemplate T " & _
+                  "LEFT JOIN RatingEquivalency AS R " & _
+                  "ON R.[S&P] = T.PDRating " & _
+                  "SET T.CounterpartyMSAFeedStatus=T.CounterpartyMSAFeedStatus + '[PDRating] not S&P;' " & _
+                  "WHERE R.[S&P] is null "
+    End If
+    '***********************************************************************************
+    'This for when we load GCorr2017 Custom which can not figure out and was provided MQ
+    '***********************************************************************************
+    'LoadingMessage ("Update CounterpartyMSATemplate RSQ field from CRERSquaredFeed")
+    'DbExecute "UPDATE CounterpartyMSATemplate CT " & _
+                "INNER JOIN CRERSquaredFeed AS CF ON CT.MSARSQInputsName = CF.CRE_MSA " & _
+                "AND CT.MoodysPropertyProductType = CF.PropertyType  " & _
+                "SET CT.RSquared = CF.RSQ " & _
+                "Where CounterpartyType = 'CRE' "
+    LoadingMessageLine ("")
+    
+    
+End Function
+
+
+Public Function CounterpartyLoadStaging(Instrument As String)
+
+    LoadingMessageLine ("Counterparty Load Staging BEGINS")
+    LoadingMessageLine ("")
+           
+    Dim isPDRating As Boolean
+    Dim isPrivateCounterpartyCreation As Boolean
+    
+    InstrumentCounterpartyCharacteristics Instrument, isPDRating, isPrivateCounterpartyCreation
+    
+    '============
+    'Counterparty
+    '============
+    LoadingMessage ("Create Counterparty records from the Distinct Issuers of CounterpartyTemplate Table")
+    DbExecute "INSERT INTO COUNTERPARTY (counterpartyId, CounterpartyName, CounterpartyCountryCode, PID, IsPublicFlag) " & _
+              "SELECT CounterpartyID, max(CounterpartyName), max(CounterpartyCountryCode), max(PID), 0 as IsPublicFlag " & _
+              "FROM CounterpartyTemplate " _
+              & IIf(Not isPrivateCounterpartyCreation, "WHERE CounterpartyType='PUBLIC' And HasNoError", "WHERE HasNoError") & _
+              " GROUP BY CounterpartyID "
+    LoadingMessageLine ("")
+    
+    '==================
+    'CounterpartyRating
+    '==================
+    If isPDRating Then
+    
+        LoadingMessage ("Create CounterpartyRating (i.e PDRating)")
+        DbExecute "INSERT INTO CounterpartyRating (counterpartyId, ratingDate, ratingSystemName, rating) " & _
+                  "SELECT CounterpartyID, max(AsOfDate), 'S&P', max(PDRating) " & _
+                  "FROM CounterpartyTemplate " _
+                  & IIf(Not isPrivateCounterpartyCreation, "WHERE CounterpartyType='PUBLIC' And HasNoError", "WHERE HasNoError") & _
+                  " GROUP BY CounterpartyID "
+        LoadingMessageLine ("")
+        '==================
+        'Updating EndofDate start MQ0002
+        '==================
+        If Me.chkWithEOD Then
+        Stop 'need to remove after testing
+            LoadingMessage ("Updating EndofDate in CounterpartyRating")
+            DbExecute "UPDATE CounterpartyRating SET CounterpartyRating.ratingEndDate = #" & EndofDAte & "#"
+            LoadingMessageLine ("")
+        End If
+         '==================
+        'Updating EndofDate End MQ0002
+        '==================
+    End If
+    
+    If isPrivateCounterpartyCreation Then
+    
+        '==================
+        'CovarianceModelFactorCoefficients
+        'We want every record because Supranationals have muliple FactorName records      C
+        '==================
+        LoadingMessage ("Create CovarianceModelFactorCoefficients for the MoodysIndustry")
+        DbExecute "INSERT INTO CovarianceModelFactorCoefficients (factorSetName, weightDate, counterpartyId, factorName, factorCoefficient) " & _
+                  "SELECT GCorr, AsOfDate, CounterpartyID, FactorName, Nz(FactorCoefficient,1)  " & _
+                  "FROM CounterpartyTemplate, GCorr " & _
+                  "WHERE CounterpartyType='PRIVATE' And HasNoError"
+        LoadingMessageLine ("")
+    
+        '==================
+        'CounterpartyFinancials
+        '==================
+        LoadingMessage ("Create CounterpartyFinancials for TotalBookAssets or TotalSales")
+        DbExecute "INSERT INTO CounterpartyFinancials (counterpartyId, financialsDate, currencyCode, totalBookAssets, totalSales, scale) " & _
+                  "SELECT CounterpartyID,  MAX(AsOfDate), 'USD', MAX(IIF(IsFinancialIndustry, [totalBookAssets/TotalSales])), MAX(IIF(Not IsFinancialIndustry, [totalBookAssets/totalSales])), 1 " & _
+                  "FROM CounterpartyTemplate " & _
+                  "WHERE CounterpartyType='PRIVATE' AND Nz(RSquared,0)<=0 And HasNoError " & _
+                  "GROUP BY CounterpartyID "
+        LoadingMessageLine ("")
+        
+        '=====================
+        ' CounterpartyRSquared
+        '=====================
+        LoadingMessage ("Create CounterpartyRSquared records for Private Counterparties with RSquared ")
+        DbExecute "insert into CounterpartyRSquared (counterpartyid, correlationModelEstimateName, rsquared) " & _
+                  "SELECT CounterpartyID, GCorr, max(RSquared) " & _
+                  "from CounterpartyTemplate, GCorr " & _
+                  "WHERE CounterpartyType='PRIVATE' AND Nz(RSquared,0)>0 And HasNoError " & _
+                  "GROUP BY GCorr, CounterpartyID "
+        LoadingMessageLine ("")
+    
+    End If
+    
+    LoadingMessageLine ("Counterparty Load Staging ENDS")
+    
+End Function
+
+Public Function CounterpartyMSALoadStaging(Instrument As String)
+
+    LoadingMessageLine ("CounterpartyMSA Load Staging BEGINS")
+    LoadingMessageLine ("")
+    
+    Dim isPDRating As Boolean
+    Dim isPrivateCounterpartyCreation As Boolean
+    
+    InstrumentCounterpartyCharacteristics Instrument, isPDRating, isPrivateCounterpartyCreation
+    
+    '==================
+    'MSA Counterparties
+    '==================
+    LoadingMessage ("Create Counterparty records from the Distinct CounterpartyIDs of ALDAStaging Table")
+    DbExecute "INSERT INTO COUNTERPARTY (counterpartyId, CounterpartyName, CounterpartyCountryCode, IsPublicFlag) " & _
+              "SELECT CounterpartyID + '-' + Instrument, MAX(CounterpartyName), MAX(IssuerCountry), 0 as IsPublicFlag " & _
+              "FROM CounterpartyMSATemplate " & _
+              "GROUP BY CounterpartyID, Instrument "
+    LoadingMessageLine ("")
+
+    '===================
+    ' CounterpartyRating
+    '===================
+    If isPDRating Then
+        LoadingMessage ("Create CounterpartyRating (i.e PDRating)")
+        DbExecute "INSERT INTO CounterpartyRating (counterpartyId, ratingDate, ratingSystemName, rating) " & _
+                  "SELECT CounterpartyID + '-' + Instrument, max(AsOfDate), 'S&P', max(PDRating) " & _
+                  "FROM CounterpartyMSATemplate " & _
+                  "GROUP BY CounterpartyID, Instrument "
+        LoadingMessageLine ("")
+        '==================
+        'Updating EndofDate start MQ0002
+        '==================
+        If Me.chkWithEOD Then
+            LoadingMessageLine ("Updating EndofDate in CounterpartyRating")
+            DbExecute "UPDATE CounterpartyRating SET CounterpartyRating.ratingEndDate = #" & EndofDAte & "#"
+            LoadingMessageLine ("")
+        End If
+        '==================
+        'Updating EndofDate End MQ0002
+        '==================
+    End If
+        
+    '=====================================================
+    'CovarianceModelFactorCoefficients PropertyProductType      D
+    '=====================================================
+    'LoadingMessage ("Create the CovarianceModelFactorCoefficient record for the CRE Property Type-Custom Correlation Model")
+    'DbExecute "INSERT INTO CovarianceModelFactorCoefficients (counterpartyId, weightDate, factorSetName, FactorName, FactorCoefficient) " & _
+                " SELECT C.CounterpartyID + '-' + C.Instrument, max(C.AsOfDate) as AsOfDate, 'GCORR2017Custom', C.MoodysPropertyProductType, 1 " & _
+                "from CounterpartyMSATemplate C " & _
+                "Where CounterpartyType = 'CRE' " & _
+                "group by C.CounterpartyID, C.Instrument, C.MoodysPropertyProductType "
+    'LoadingMessageLine ("")
+    
+    LoadingMessage ("Create the CovarianceModelFactorCoefficient record for the CRE Product Type- Regular Correlation Model")
+    DbExecute "INSERT INTO CovarianceModelFactorCoefficients (counterpartyId, weightDate, factorSetName, FactorName, FactorCoefficient) " & _
+                " SELECT C.CounterpartyID + '-' + C.Instrument, max(C.AsOfDate) as AsOfDate, GCorr, C.MoodysPropertyProductType, 1 " & _
+                "from CounterpartyMSATemplate C, GCorr " & _
+                "Where CounterpartyType = 'CRE' " & _
+                "group by GCorr, C.CounterpartyID, C.Instrument, C.MoodysPropertyProductType "
+    LoadingMessageLine ("")
+    
+        
+    LoadingMessage ("Create the CovarianceModelFactorCoefficient record for the Retail Product Type")
+    DbExecute "INSERT INTO CovarianceModelFactorCoefficients (counterpartyId, weightDate, factorSetName, FactorName, FactorCoefficient) " & _
+                " SELECT C.CounterpartyID + '-' + C.Instrument, max(C.AsOfDate) as AsOfDate, GCorr, C.MoodysPropertyProductType, 1 " & _
+                "from CounterpartyMSATemplate C, GCorr " & _
+                "Where CounterpartyType = 'RETAIL' " & _
+                "group by GCorr, C.CounterpartyID, C.Instrument, C.MoodysPropertyProductType "
+    LoadingMessageLine ("")
+    
+
+    '=====================================
+    'CovarianceModelFactorCoefficients MSA     E
+    '=====================================
+    'LoadingMessage ("Create the CovarianceModelFactorCoefficient record for the CRE MSA-Custom Correlation Model")
+    'DbExecute "INSERT INTO CovarianceModelFactorCoefficients (counterpartyId, weightDate, factorSetName, FactorName, FactorCoefficient) " & _
+                " SELECT  C.CounterpartyID + '-' + C.Instrument, max(C.AsOfDate) as AsOfDate, 'GCORR2017Custom', C.MSAFactorName " & _
+                ",count(C.MSAFactorName) / (select count(*) from counterpartyMSATemplate where counterpartyID = C.CounterpartyID) as FactorCoefficient " & _
+                "from CounterpartyMSATemplate C " & _
+                "Where CounterpartyType = 'CRE' " & _
+                "group by C.CounterpartyID, C.Instrument, C.MSAFactorName "
+    'LoadingMessageLine ("")
+        
+    LoadingMessage ("Create the CovarianceModelFactorCoefficient record for the CRE MSA - Regular Correlation Model")
+    DbExecute "INSERT INTO CovarianceModelFactorCoefficients (counterpartyId, weightDate, factorSetName, FactorName, FactorCoefficient) " & _
+                " SELECT  C.CounterpartyID + '-' + C.Instrument, max(C.AsOfDate) as AsOfDate, GCorr, C.MSAFactorName " & _
+                ",count(C.MSAFactorName) / (select count(*) from counterpartyMSATemplate where counterpartyID = C.CounterpartyID) as FactorCoefficient " & _
+                "from GCorr, CounterpartyMSATemplate C " & _
+                "Where CounterpartyType = 'CRE' " & _
+                "group by GCorr, C.CounterpartyID, C.Instrument, C.MSAFactorName "
+    LoadingMessageLine ("")
+    
+    LoadingMessage ("Create the CovarianceModelFactorCoefficient record for the RETAIL MSA")
+    DbExecute "INSERT INTO CovarianceModelFactorCoefficients (counterpartyId, weightDate, factorSetName, FactorName, FactorCoefficient) " & _
+                " SELECT  C.CounterpartyID + '-' + C.Instrument, max(C.AsOfDate) as AsOfDate, GCorr, C.MSAFactorName " & _
+                ",count(C.MSAFactorName) / (select count(*) from counterpartyMSATemplate where counterpartyID = C.CounterpartyID) as FactorCoefficient " & _
+                "from GCorr, CounterpartyMSATemplate C " & _
+                "Where CounterpartyType = 'RETAIL' " & _
+                "group by GCorr, C.CounterpartyID, C.Instrument, C.MSAFactorName "
+    LoadingMessageLine ("")
+    
+    
+    '**************************************************************
+    'Commenting out while we use a Custom Correlation model for CRE
+    '**************************************************************
+
+    '==================================================================================
+    'CRERSQInputs with PropertyProductType and MSA for CRE Type Counterparties
+    'MSA will be divided fractionally as is done for CovarianceModelFactorCoefficients             A
+    '==================================================================================
+    LoadingMessage ("Create the CRERSQInputs record that indicates both the MSA and CREPropertyType")
+    DbExecute "INSERT INTO CRERSQInputs (counterpartyId, CREMSA, PropertyType, CorrelationModelEstimateName, Weight) " & _
+              "SELECT  C.CounterpartyID + '-' + C.Instrument,  C.MSARSQInputsName, C.MoodysPropertyProductType, GCorr " & _
+              ",count(C.MSAFactorName) / (select count(*) from counterpartyMSATemplate where counterpartyID = C.CounterpartyID) " & _
+              "from GCorr, CounterpartyMSATemplate C " & _
+              "WHERE C.CounterpartyType = 'CRE' " & _
+              "group by GCorr, C.CounterpartyID, C.Instrument, C.MSARSQInputsName, C.MoodysPropertyProductType "
+    LoadingMessageLine ("")
+
+ 
+    '==========================================================================================
+    ' CounterpartyRSquared for CRE Type Counterparties while using the Custom Correlation Model
+    '==========================================================================================
+    'LoadingMessage ("Create CounterpartyRSquared records  ")
+    'DbExecute "insert into CounterpartyRSquared (counterpartyid, correlationModelEstimateName, rsquared) " & _
+                  "SELECT CounterpartyID + '-' + Instrument, 'GCORR2017Custom', sum(RSquared)/Count(*) " & _
+                  "from CounterpartyMSATemplate " & _
+                  "WHERE CounterpartyType='CRE' " & _
+                  "GROUP BY CounterpartyID + '-' + Instrument "
+    'LoadingMessageLine ("")
+    
+    '==========================
+    'RetailRSQInputs for RETAIL   B
+    '==========================
+    LoadingMessage ("Create the RetailRSQInputs record that indicates both the MSA and RetailProductType")
+    DbExecute "INSERT INTO RetailRSQInputs (counterpartyId, RetailMSA, ProductType, CreditCategory, Weight, CorrelationModelEstimateName) " & _
+               "SELECT CounterpartyID + '-' + Instrument, max(MSARSQInputsName), max(MoodysPropertyProductType), max(CreditCategory), 1, GCorr " & _
+               "FROM CounterpartyMSATemplate, GCorr  " & _
+               "WHERE CounterpartyType = 'RETAIL' " & _
+               "group by GCorr, CounterpartyID, Instrument "
+    LoadingMessageLine ("")
+    
+    LoadingMessageLine ("CounterpartyMSA Load Staging ENDS")
+    
+End Function
+
+
+
+Public Function StagingTableCounts()
+
+    LoadingMessageLine ("STAGING TABLE SUMMARY")
+    LoadingMessageLine ("=====================")
+    
+    DbExecuteCleanup "BOND:", "update bond set instrumentid = instrumentid"
+    DbExecuteCleanup "CRELOAN:", "update CRELoan set instrumentid = instrumentid"
+    DbExecuteCleanup "COMMONSTOCK:", "update CommonStock set instrumentid = instrumentid"
+    DbExecuteCleanup "CREDITDEFAULTSWAP:", "update CreditDefaultSwap set instrumentid = instrumentid"
+    DbExecuteCleanup "EXPOSUREPROFILE:", "update ExposureProfile set instrumentid = instrumentid"
+    DbExecuteCleanup "RETAILCREDITLINE:", "update RetailCreditLine set instrumentid = instrumentid"
+    DbExecuteCleanup "EquityAnalysisParameters:", "update EquityAnalysisParameters set instrumentid = instrumentid"
+    DbExecuteCleanup "InstrumentPrice:", "update InstrumentPrice set instrumentid = instrumentid"
+    DbExecuteCleanup "InstrumentPDSFlexible:", "update InstrumentPDSFlexible set instrumentid = instrumentid"
+    DbExecuteCleanup "CreditExposure:", "update CreditExposure set instrumentid = instrumentid"
+    DbExecuteCleanup "ExposureProfileRiskFreeValue:", "update ExposureProfileRiskFreeValue set instrumentid = instrumentid"
+    
+    LoadingMessageLine ("")
+    DbExecuteCleanup "COUNTERPARTY:", "update counterparty set counterpartyid = counterpartyid "
+    DbExecuteCleanup "CounterpartyRating:", "update counterpartyRating set counterpartyid = counterpartyid "
+    DbExecuteCleanup "CounterpartyPDFlexible:", "update counterpartyPDsFlexible set counterpartyid = counterpartyid "
+    DbExecuteCleanup "CovarianceModelFactorCoefficients:", "update CovarianceModelFactorCoefficients set counterpartyid = counterpartyid "
+    DbExecuteCleanup "CounterpartyFinancials:", "update CounterpartyFinancials set counterpartyid = counterpartyid "
+    DbExecuteCleanup "CounterpartyRSquared:", "update CounterpartyRSquared set counterpartyid = counterpartyid "
+    DbExecuteCleanup "CRERSQInputs:", "update CRERSQInputs set counterpartyid = counterpartyid "
+    DbExecuteCleanup "RetailRSQInputs:", "update RetailRSQInputs set counterpartyid = counterpartyid "
+    
+    LoadingMessageLine ("")
+    DbExecuteCleanup "PORTFOLIO:", " Update Portfolio set PortfolioName=PortfolioName"
+    DbExecuteCleanup "PortfolioDetail:", " Update PortfolioDetail set PortfolioName=PortfolioName"
+    DbExecuteCleanup "InstrumentPortfolioInfo:", " Update InstrumentPortfolioInfo set PortfolioName=PortfolioName"
+    DbExecuteCleanup "ExposureUDV:", " Update ExposureUDV set PortfolioName=PortfolioName"
+    
+End Function
+
+
+
+Public Function CleanupCounterpartyErrors(isPDRating As Boolean)
+
+    '====================================================================================================
+    'For any errors in counterparty related records we delete the Counterparty
+    '
+    'In Orphan cleanup we need to delete counterparty related records that no longer have a counterparty
+    '
+    'Delete instruments that no longer have a counterparty
+    'Delete records like CounterpartyRating, CRERSQInputs etc that no longer have a counterparty
+    '=====================================================================================================
+    
+    'Counterparty
+    '==================
+    DbExecuteCleanup "Delete Counterparty with no CounterpartyCountryCode" _
+                   , "DELETE * FROM Counterparty " & _
+                     "where Nz(CounterpartyCountryCode)='' "
+    
+    DbExecuteCleanup "Delete Counterparty with PID not in ActivePID list" _
+                   , "DELETE C.* " & _
+                     "From Counterparty C " & _
+                     "LEFT JOIN ActivePID AP " & _
+                     "ON C.PID = AP.PID " & _
+                     "WHERE (Nz(C.PID)<>'') and (AP.PID is null) "
+                     
+    'CDS Counterparty
+    '=======================
+    DbExecuteCleanup "Delete any CDS Counterparty with no PID" _
+                   , "delete distinctrow C.* " & _
+                     "FROM Counterparty C " & _
+                     "INNER JOIN CreditDefaultSwap CDS " & _
+                     "ON CDS.cdsCounterpartyID =  C.CounterpartyID " & _
+                     "WHERE Nz(C.PID)='' "
+   
+    DbExecuteCleanup "Delete any CDS referenceEntity Counterparty with no PID" _
+                   , "delete distinctrow C.* " & _
+                     "FROM Counterparty C " & _
+                     "INNER JOIN CreditDefaultSwap CDS " & _
+                     "ON CDS.referenceEntityID =  C.CounterpartyID " & _
+                     "WHERE Nz(C.PID)='' "
+    
+    'CounterpartyFinancials
+    '===========================
+    DbExecuteCleanup "Delete Counterparty with CounterpartyFinancials with no TotalBookAssets or TotalSales" _
+                   , "DELETE C.* " & _
+                     "FROM (Counterparty C " & _
+                     "INNER JOIN CounterpartyFinancials CF " & _
+                     "ON C.CounterpartyID = CF.CounterpartyID) " & _
+                     "WHERE Nz(CF.TotalBookAssets,0)=0 and Nz(CF.TotalSales,0)=0 "
+    
+    DbExecuteCleanup "Delete Counterparty with CounterpartyFinancials where CurrencyCode has no SupportingData" _
+                   , "DELETE C.* " & _
+                     "FROM (Counterparty C " & _
+                     "INNER JOIN CounterpartyFinancials CF " & _
+                     "ON C.CounterpartyID=CF.CounterpartyID) " & _
+                     "where CF.CurrencyCode not in (select currency from SupportedCurrency)"
+      
+    'CounterpartyRsquared
+    '====================
+    DbExecuteCleanup "Delete Counterparty with CounterpartyRSquared where RSquared<=0" _
+                   , "DELETE C.* " & _
+                     "FROM (Counterparty C " & _
+                     "INNER JOIN CounterpartyRsquared CR " & _
+                     "ON C.CounterpartyID=CR.CounterpartyID) " & _
+                     "where Nz(CR.RSquared,0)<=0 "
+    
+    'covarianceModelFactorCoefficients
+    '=================================
+    DbExecuteCleanup "Delete Counterparties with a covarianceModelFactorCoefficients with no Factor Name" & "<br>" & _
+                     "For CRE this means that there was no MSA or no PropertyType" & "<br>" & _
+                     "For Retail this means that there was no MSA or no ProductType" & "<br>" & _
+                     "For other this means that there was no MoodysIndustry" _
+                   , "DELETE DISTINCTROW C.* " & _
+                     "FROM counterparty C " & _
+                     "INNER JOIN covarianceModelFactorCoefficients CM " & _
+                     "ON C.counterpartyId = CM.counterpartyId " & _
+                     "WHERE Nz(CM.factorName)='' "
+                     
+    DbExecuteCleanup "Delete Private Counterparties with no covarianceModelFactorCoefficients" _
+                    , "DELETE DISTINCTROW C.* " & _
+                      "FROM (counterparty C " & _
+                      "LEFT JOIN covarianceModelFactorCoefficients CM " & _
+                      "ON C.counterpartyId = CM.counterpartyId) " & _
+                      "WHERE (Nz(C.PID)='') AND (CM.CounterpartyID is NULL) "
+                      
+    'CRERSQInputs
+    '============
+    DbExecuteCleanup "Delete Counterparties with a CRERSQInputs with no CREMSA or no PropertyType" _
+                   , "DELETE DISTINCTROW C.* " & _
+                     "FROM counterparty C " & _
+                     "INNER JOIN CRERSQInputs CR " & _
+                     "ON C.counterpartyId = CR.counterpartyId " & _
+                     "WHERE (Nz(CR.CREMSA)='') OR (Nz(CR.PropertyType)=''); "
+           
+    'RetailRSQInputs
+    '===============
+    DbExecuteCleanup "Delete Counterparties with a RetailRSQInputs with no RetailMSA or no ProductType" _
+                   , "DELETE DISTINCTROW C.* " & _
+                     "FROM counterparty C " & _
+                     "INNER JOIN RetailRSQInputs R " & _
+                     "ON C.counterpartyId = R.counterpartyId " & _
+                     "WHERE (Nz(R.RetailMSA)='') OR (Nz(R.ProductType)=''); "
+                                          
+    'No related counterparty records
+    '===============================
+    DbExecuteCleanup "Delete Private Counterparties with no CRERSQInputs, RetailRSQInputs, CounterpartyFinancials or CounterpartyRSquared" _
+                    , "DELETE DISTINCTROW C.* " & _
+                      "FROM ((((counterparty C " & _
+                      "LEFT JOIN counterpartyFinancials " & _
+                      "  ON C.counterpartyId = counterpartyFinancials.counterpartyId) " & _
+                      "LEFT JOIN counterpartyRSquared " & _
+                      "  ON C.counterpartyId = counterpartyRSquared.counterpartyId) " & _
+                      "LEFT JOIN CRERSQInputs " & _
+                      "ON C.CounterpartyID = CRERSQInputs.CounterpartyID)  " & _
+                      "LEFT JOIN RetailRSQInputs " & _
+                      "ON C.CounterpartyID = RetailRSQInputs.CounterpartyID) " & _
+                      "WHERE (nz(C.PID)='') " & _
+                      "AND (CRERSQInputs.CounterpartyID is NULL) " & _
+                      "AND (RetailRSQInputs.CounterpartyID is null) " & _
+                      "AND (counterpartyFinancials.counterpartyid Is Null) " & _
+                      "AND (counterpartyRSquared.counterpartyid Is Null); "
+                      
+    'CounterpartyRating
+    '==================
+    If (isPDRating) Then
+                          
+        DbExecuteCleanup "Delete Counterparties with no CounterpartyRating" _
+                       , "DELETE C.* " & _
+                         "FROM (Counterparty C " & _
+                         "LEFT JOIN CounterpartyRating CR " & _
+                         "ON CR.CounterpartyID = C.CounterpartyID) " & _
+                         "where CR.CounterpartyID is null"
+    End If
+    
+    'CounterpartyRating
+    '==================
+    DbExecuteCleanup "Delete Counterparty with CounterpartyRating not from S&P Rating System" _
+                       , "DELETE C.* " & _
+                         "FROM (Counterparty C " & _
+                         "INNER JOIN CounterpartyRating CR " & _
+                         "ON C.CounterpartyID=CR.CounterpartyID) " & _
+                         "WHERE CR.Rating not in (select [S&P] from RatingEquivalency)"
+                      
+End Function
+
+
+
+Public Function CleanupCounterpartyOrphans()
+
+    'CounterpartyFinancials
+    '======================
+    DbExecuteNoMsg "DELETE CF.* " & _
+              "FROM (CounterpartyFinancials CF " & _
+              "LEFT JOIN counterparty C " & _
+              "ON CF.CounterpartyID = C.CounterpartyID) " & _
+              "where C.CounterpartyID is null"
+              
+    'CounterpartyRSquared
+    '====================
+    DbExecuteNoMsg "DELETE CR.* " & _
+              "FROM (CounterpartyRSquared CR " & _
+              "LEFT JOIN counterparty C " & _
+              "ON CR.CounterpartyID = C.CounterpartyID) " & _
+              "where C.CounterpartyID is null"
+              
+    'CovarianceModelFactorCoefficients
+    '=================================
+    DbExecuteNoMsg "DELETE CM.* " & _
+              "FROM (covarianceModelFactorCoefficients CM " & _
+              "LEFT JOIN counterparty C " & _
+              "ON CM.CounterpartyID = C.CounterpartyID) " & _
+              "where C.CounterpartyID is null"
+              
+    'CRERSQInputs
+    '============
+    DbExecuteNoMsg "DELETE CR.* " & _
+              "FROM (CRERSQInputs CR " & _
+              "LEFT JOIN counterparty C " & _
+              "ON CR.CounterpartyID = C.CounterpartyID) " & _
+              "where C.CounterpartyID is null"
+    
+    'RetailRSQInputs
+    '===============
+    DbExecuteNoMsg "DELETE R.* " & _
+              "FROM (RetailRSQInputs R " & _
+              "LEFT JOIN counterparty C " & _
+              "ON R.CounterpartyID = C.CounterpartyID) " & _
+              "where C.CounterpartyID is null"
+              
+    'CounterpartyRating
+    '==================
+    DbExecuteNoMsg "DELETE CR.* " & _
+              "FROM (CounterpartyRating CR " & _
+              "LEFT JOIN counterparty C ON CR.CounterpartyID = C.CounterpartyID) " & _
+              "where C.CounterpartyID is null "
+              
+    'CounterpartyPDSFlexible
+    '=======================
+    DbExecuteNoMsg "DELETE CP.* " & _
+              "FROM (CounterpartyPDSFlexible CP " & _
+              "LEFT JOIN counterparty C " & _
+              "ON CP.CounterpartyID = C.CounterpartyID) " & _
+              "where C.CounterpartyID is null "
+   
+End Function
+
+
+Public Function EmptyStagingTables()
+
+    Dim db As dao.Database
+    
+    Set db = CurrentDb
+   
+    txtMessages.Value = ""
+          
+    DbExecuteNoMsg "DELETE * FROM Bond "
+    
+    DbExecuteNoMsg "DELETE * FROM CRELoan "
+    DbExecuteNoMsg "DELETE * FROM CRERSqInputs "
+    
+    DbExecuteNoMsg "DELETE * FROM CommonStock "
+    DbExecuteNoMsg "DELETE * FROM CreditDefaultSwap "
+    DbExecuteNoMsg "DELETE * FROM EquityAnalysisParameters "
+    DbExecuteNoMsg "DELETE * FROM instrumentPrice "
+    DbExecuteNoMsg "DELETE * FROM instrumentPDsFlexible "
+    
+    DbExecuteNoMsg "DELETE * FROM creditExposure "
+    DbExecuteNoMsg "DELETE * FROM exposureProfileRiskFreeValue "
+    DbExecuteNoMsg "DELETE * FROM exposureProfile "
+    
+    DbExecuteNoMsg "DELETE * FROM RetailRSQInputs"
+    DbExecuteNoMsg "DELETE * FROM RetailCreditLine"
+        
+    DbExecuteNoMsg "DELETE * FROM Counterparty "
+    DbExecuteNoMsg "DELETE * FROM CounterpartyRating "
+    DbExecuteNoMsg "DELETE * FROM CounterpartyPDsFlexible "
+    DbExecuteNoMsg "DELETE * FROM CounterpartyFinancials "
+    DbExecuteNoMsg "DELETE * FROM CounterpartyRSquared "
+    DbExecuteNoMsg "DELETE * FROM CovarianceModelFactorCoefficients "
+    DbExecuteNoMsg "DELETE * FROM RatingPDMapDtl "
+    DbExecuteNoMsg "DELETE * FROM TransitionMatrixDtl "
+          
+    DbExecuteNoMsg "DELETE * FROM ExchangeRate "
+    DbExecuteNoMsg "DELETE * FROM YieldCurve "
+    DbExecuteNoMsg "DELETE * FROM YieldCurveHistory "
+    
+    DbExecuteNoMsg "DELETE * FROM Portfolio "
+    DbExecuteNoMsg "DELETE * FROM PortfolioDetail "
+    DbExecuteNoMsg "DELETE * FROM InstrumentPortfolioInfo "
+    DbExecuteNoMsg "DELETE * FROM udvDefinitions"
+    DbExecuteNoMsg "DELETE * FROM ExposureUDV "
+    DbExecuteNoMsg "DELETE * FROM ImportAsOfDate "
+          
+    LoadingMessageLine ("Empty Staging......Complete")
+    
+    LoadingMessageLine ("")
+    
+End Function
+
